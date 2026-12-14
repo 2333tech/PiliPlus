@@ -7,15 +7,16 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart';
-import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/blacklist/list.dart';
 import 'package:PiliPlus/pages/blacklist/controller.dart';
-import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/pages/blacklist/widget/local_black_list.dart';
+import 'package:PiliPlus/utils/black_profile.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -177,6 +178,11 @@ class _BlackListPageState extends State<BlackListPage>
           mainAxisSize: .min,
           children: [
             FloatingActionButton(
+              tooltip: '清空本地黑名单',
+              onPressed: _onClearLocal,
+              child: const Icon(Icons.delete_sweep_outlined, size: 26),
+            ),
+            FloatingActionButton(
               tooltip: '导入/导出',
               onPressed: _showImportExportDialog,
               child: const Icon(Icons.swap_vert, size: 26),
@@ -189,49 +195,32 @@ class _BlackListPageState extends State<BlackListPage>
           ],
         ),
       ),
-      body: CustomScrollView(
-        key: const PageStorageKey(_BlockType.local),
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          ViewSliverSafeArea(
-            bottom: 180,
-            sliver: SliverPadding(
-              padding: const .fromLTRB(12, 12, 12, 0),
-              sliver: SliverFixedWrap(
-                spacing: 8,
-                runSpacing: 8,
-                mainAxisExtent: 30,
-                delegate: SliverChildBuilderDelegate(
-                  addAutomaticKeepAlives: false,
-                  addRepaintBoundaries: false,
-                  childCount: _blackListController.blackMids.length,
-                  (context, index) {
-                    final mid = _blackListController.blackMids.elementAt(index);
-                    return SearchText(
-                      text: mid.toString(),
-                      onTap: (mid) => Get.toNamed('/member?mid=$mid'),
-                      onLongPress: (_) => showConfirmDialog(
-                        context: context,
-                        title: const Text('确定移除该用户？'),
-                        onConfirm: () {
-                          _blackListController.blackMids.remove(mid);
-                          setState(() {});
-                        },
-                      ),
-                      height: 1,
-                      maxLines: 1,
-                      fontSize: 14,
-                      overflow: .ellipsis,
-                      padding: const .fromLTRB(11, 8, 11, 0),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        ],
+      body: LocalBlackList(
+        mids: _blackListController.blackMids,
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
       ),
     );
+  }
+
+  Future<void> _onClearLocal() async {
+    final count = _blackListController.blackMids.length;
+    if (count == 0) {
+      SmartDialog.showToast('本地黑名单为空');
+      return;
+    }
+    final confirm = await showConfirmDialog(
+      context: context,
+      title: const Text('清空本地黑名单'),
+      content: Text('将移除全部 $count 个账号的本地屏蔽记录，仅影响本机，不影响在线黑名单。'),
+    );
+    if (!confirm || !mounted) return;
+    _blackListController.blackMids.clear();
+    Pref.blackMids = _blackListController.blackMids;
+    BlackProfileStore.clear();
+    setState(() {});
+    SmartDialog.showToast('已清空');
   }
 
   Widget _buildBody(LoadingState<List<BlackListItem>?> loadingState) {

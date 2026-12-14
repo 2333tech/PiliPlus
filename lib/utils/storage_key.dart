@@ -167,6 +167,7 @@ abstract final class SettingBoxKey {
       aiReplyBlockEnabled = 'aiReplyBlockEnabled',
       aiReplyThreshold = 'aiReplyThreshold',
       aiReplyHideAtFish = 'aiReplyHideAtFish',
+      aiReplyResolveLocalBlack = 'aiReplyResolveLocalBlack',
       filterIntro = 'filterIntro';
 
   static const String superChatType = 'superChatType',

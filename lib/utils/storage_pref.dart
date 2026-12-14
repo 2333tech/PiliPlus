@@ -1124,6 +1124,12 @@ abstract final class Pref {
   static bool get aiReplyHideAtFish =>
       _setting.get(SettingBoxKey.aiReplyHideAtFish, defaultValue: false);
 
+  /// 本地黑名单在线解析：开启后本地条目按在线格式显示，并按需拉取账号信息。
+  static bool get aiReplyResolveLocalBlack => _setting.get(
+    SettingBoxKey.aiReplyResolveLocalBlack,
+    defaultValue: false,
+  );
+
   /// 批量写入本地黑名单，合并为一次落盘。
   static void setBlackMids(Iterable<int> mids) {
     final blackMids = GlobalData().blackMids;

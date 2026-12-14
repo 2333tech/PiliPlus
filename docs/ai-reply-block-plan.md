@@ -661,3 +661,32 @@ flutter test test/utils/ai_detector_test.dart
 首屏请求量：视口约 8 行 + 预取 20 ≈ 28 条，并发 2 / 间隔 300ms 下约 4–5 秒补齐；
 会话上限 100 条约 30 秒。失败策略：网络错误/5xx 不写负缓存（下次进入重排，自动最多 2 次）；
 `-352/-412/-799`/429 全局暂停 30s 后降串行；`-404` 永久负缓存。
+
+### 11.5 实施记录（as built）
+
+**新增**
+- `lib/utils/black_profile.dart`：`BlackProfile` / `BlackProfileStore`（Hive 单键 `m<mid>`，
+  值 `[state, name, face]`）/ `BlackProfileResolver`（并发 2、间隔 350ms、会话上限 100、
+  退避 30s 后转串行 800ms、`-404` 永久负缓存）。
+- `lib/pages/blacklist/widget/local_black_list.dart`：本地 tab 独立 StatefulWidget，
+  两套渲染器（芯片网格 / 与在线一致的 ListTile），空态、进度页脚、行内移除与长按移除。
+- `GStorage.blackProfile` box（`compactionStrategy: deletedEntries > 8`）。
+
+**修改**
+- `blacklist/view.dart`：FAB 首位新增「清空本地黑名单」（二次确认，文案含条数）；
+  body 换成 `LocalBlackList`；清空同时 `Pref.blackMids = <int>{}`、`BlackProfileStore.clear()`。
+- `privacy_settings.dart`：`SwitchModel`「在线解析本地黑名单」（默认 false）。
+- `storage_key/storage_pref`：`aiReplyResolveLocalBlack`。
+- `http/video.dart`：`relationMod` 解黑分支追加 `BlackProfileStore.remove(mid)`，与
+  `Pref.removeBlackMid` 保持一致（否则解黑后仍显示昵称）。
+
+**与 §11.3 的偏差**
+1. 列表按「最近添加在前」渲染（`mids.toList().reversed`，按长度缓存快照），芯片模式保持原插入序。
+2. 离线占位标题为 `UID: <mid>`；解析出的空昵称回退「账号已注销」；头像空值交给
+   `NetworkImgLayer` 的占位图，不做特判。
+3. 会话上限触发后页脚显示「本次已解析 100 个，点击继续」；`resume()` 只解除上限，
+   重新入队依赖列表重建，因此不要求队列此刻非空。
+4. 回包写入缓存前二次校验 `blackMids.contains(mid)`，防止清空/解黑期间写回脏数据；
+   worker 整体加了 try/catch，避免单条异常拖垮队列。
+
+**未做**：请求重试计数（网络错误只在下一次进入页面时重排）、导出解析结果、并发数可调。

@@ -6,6 +6,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/api_type.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
@@ -16,6 +17,12 @@ List<SettingsModel> get privacySettings => [
     title: '黑名单管理',
     subtitle: '已拉黑用户',
     leading: const Icon(Icons.block),
+  ),
+  const SwitchModel(
+    title: '在线解析本地黑名单',
+    subtitle: '按在线格式显示本地条目，按需拉取头像与昵称',
+    leading: Icon(Icons.travel_explore),
+    setKey: SettingBoxKey.aiReplyResolveLocalBlack,
   ),
   const NormalModel(
     title: 'buvid设置',

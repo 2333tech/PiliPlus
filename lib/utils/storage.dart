@@ -24,6 +24,9 @@ abstract final class GStorage {
   static late final Box<int> watchProgress;
   static late final Box<Uint8List>? reply;
 
+  /// 本地黑名单成员的账号信息缓存（键 `m<mid>`，值为 primitive List）。
+  static late final Box<dynamic> blackProfile;
+
   static Future<void> init() async {
     Hive.init(path.join(appSupportDirPath, 'hive'));
     regAdapter();
@@ -54,6 +57,13 @@ abstract final class GStorage {
       ).then((res) => historyWord = res),
       // 视频设置
       Hive.openBox('video').then((res) => video = res),
+      // 本地黑名单账号信息（按 mid 单键）
+      Hive.openBox(
+        'blackProfile',
+        compactionStrategy: (int entries, int deletedEntries) {
+          return deletedEntries > 8;
+        },
+      ).then((res) => blackProfile = res),
       Accounts.init(),
       Hive.openBox<int>(
         'watchProgress',

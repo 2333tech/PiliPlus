@@ -29,6 +29,7 @@ import 'package:PiliPlus/models_new/video/video_relation/data.dart';
 import 'package:PiliPlus/models_new/video/video_shot/data.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
+import 'package:PiliPlus/utils/black_profile.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
@@ -684,6 +685,7 @@ abstract final class VideoHttp {
       } else if (act == 6) {
         // unblock
         Pref.removeBlackMid(mid);
+        BlackProfileStore.remove(mid);
       }
       return const Success(null);
     } else {
