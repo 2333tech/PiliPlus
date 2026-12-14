@@ -591,3 +591,43 @@ flutter test test/utils/ai_detector_test.dart
 若要求完全一致，需把本地黑名单从 `Set<int>` 升级为 `Map<int,int>`（mid→mtime），
 而 `GlobalData().blackMids` 被评论过滤、推荐流、搜索、直播、AI 判定等 6+ 处读取，
 属破坏性改动。建议副标题显示 `UID: <mid>`，保持 ListTile 结构与在线一致即可。
+
+### 11.3 规模下的定稿（本地黑名单可达数千条）
+
+已知规模：常态数千条；每次进入解析数十至一百条；导入后一次性出现大批。
+
+**存储：按 mid 单键，放独立 box**
+- 不用「单个大 Map」：每次解析一条都要重编码整表，3000 条 × 100 次/会话 = 30 万次条目编码，
+  且写放大与崩溃丢失面同时变差。
+- 不用「内存 Map」：违反"缓存直到解黑"的持久要求。
+- 采用 `GStorage.init` 新开一个 `Box<dynamic> blackProfile`（与现有 box 同写法，一行），
+  键为 `mid.toString()`，值为 `[name, face, resolvedAtEpoch]`（纯 primitive List，**无需 TypeAdapter**）。
+  单条约 120–180 B，3000 条约 0.4–0.5 MB；单次读写 O(1)。
+- 清理：解黑删单键；清空按前缀全删；进入页面时做一次 `keys - blackMids` 差集清理（数千键 <10ms）。
+
+**解析：队列 + 视口驱动，优先级取反序**
+- `Set<int>` 是插入序（最旧在前），实际最需要看的是**最近**被拉黑的 → 解析顺序从尾部往头部。
+- 视口内 + 其后 20 条入队；滚到底继续；单次会话硬上限 100 条；并发 2、间隔 ≥300ms；
+  `-352/-412/-799`/429 暂停 30s 降为串行；`-404` 写负缓存（值存 `null` 语义的占位）防重试风暴。
+- 结果写缓存后，行内原地替换；未解析行显示 `UID: <mid>` + 副标题「本地添加」。
+
+**UI：把本地 tab 拆成独立 StatefulWidget**
+- 现在 `_local` 是页面内的 getter，任何解析进度都只能 `setState` 整页（连带 TabBar / 在线 tab 重建）。
+  拆出 `_LocalBlackList` 自带 resolver 与列表状态，进度更新只重建自己。
+- 开关需要跨页生效：用一个全局 `RxBool`（或在 `didChangeDependencies` 读 `Pref` 并 `Obx` 包裹），
+  关闭时渲染原芯片网格，开启时渲染 ListTile；两种渲染器都保留。
+- 行结构：`NetworkImgLayer` 45×45（与在线一致）+ 标题单行省略 + 副标题「本地添加」+ trailing「移除」；
+  `SliverList.builder` 惰性构建，`ValueKey(mid)` 保证移除后不错位。
+- 必须补的三个状态：解析中（行内骨架不整页 loading）、底部「已解析 n/N · 暂停中」、**空列表**。
+  现有 `_local` 无空态（清空后是白屏），加了清空按钮后这个缺陷会立刻暴露，必须同时补。
+
+**并发正确性（避免 UI bug 的关键）**
+- 世代号（generation）：清空或退出页面时自增，in-flight 回包不匹配即丢弃，
+  防止"清空后缓存被回包重新写回"。
+- 写缓存前再次校验 `blackMids.contains(mid)`，防止解黑后又被写回。
+- 移除/清空同时要删缓存：共 3 个删除点 —— `Pref.removeBlackMid`、本地 tab 长按移除、
+  清空按钮；漏掉任一处会出现"解黑后仍显示名称"的脏数据。
+- 导入是 `addAll` 合并，导入后仅刷新列表，不触发新一轮解析（由视口驱动自然进入）。
+
+**性能口径**：数千条仅渲染视口 ± 缓存区（Sliver 惰性）；单键读为微秒级，30 行/帧可忽略；
+图片走既有 `cached_network_manager`，45×45，无尺寸抖动。
