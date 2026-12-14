@@ -548,3 +548,46 @@ flutter test test/utils/ai_detector_test.dart
 结论：**没有任何全清入口**，撤销只能逐条长按移除或直接打开 `/blackListPage` 手动处理。
 因此自动拉黑持续累积时，唯一审计/撤销手段仍是逐条操作。是否补一个「清空本地黑名单」
 按钮待定（属新功能，本轮未实现）。
+
+## 11. 可行性分析（未实现）：清空本地黑名单 / 在线解析本地黑名单
+
+### 11.1 清空本地黑名单按钮
+
+- 落点：`lib/pages/blacklist/view.dart` 的 `_local` FAB Column 首位（当前为「导入/导出」「添加」两个，
+  `ScaffoldLayout.fab` 内的 Column，插入首项即"右下角最上方"）。
+- 动作：二次确认（`showConfirmDialog`，文案带条数）→ `GlobalData().blackMids.clear()`
+  → `Pref.blackMids = <int>{}`（Hive `localCache` 的 `blackMids` 键，必须显式 put，
+  原地 clear 不会触发写盘）→ 清解析缓存 → `setState`。
+- **陷阱（必须处理）**：`BlackListController.onClose`（controller.dart:71）会把当前已加载的
+  在线黑名单 `addAll` 回本地集合。所以用户若同时有在线拉黑，清空后退出该页，
+  这些 mid 会"复活"。要么清空时排除在线已加载的 mid 并提示，要么给 merge 加条件。
+- 无结构变更，`Set<int>` 保持插入序（LinkedHashSet），清空后列表立即为空。
+
+### 11.2 在线解析本地黑名单（开关）
+
+接口选型：
+
+| 接口 | 封装 | 返回 | 备注 |
+|---|---|---|---|
+| `/x/web-interface/card` | `MemberHttp.memberCardInfo` | name / face / official / vip / follower / archive_count | **无签名 sign**；无 wbi；已被 follow 等页使用，最稳 |
+| `/x/space/wbi/acc/info` | `MemberHttp.memberInfo` | 含 sign / level / 完整资料 | 需 wbi 签名 + dm 参数，风控更敏感 |
+| `api.vc.../account/v1/user/cards` | 仅常量 `Api.sessionAccountList`，**未封装未验证** | 批量（uids） | 可省请求数，但属于私信域，需 mobi_app/build 头，风险未知 |
+
+结论：首版用 `memberCardInfo` 单查；批量接口先不动。
+
+- **缓存**：`GStorage.localCache` 为同步读，首帧即可渲染已解析项 → 满足"进入后立即可见"。
+  建议按 mid 单键（`blackProfile:<mid>`）而非一个大 Map，避免每次全量序列化；
+  解黑（`Pref.removeBlackMid` 及本地 tab 长按移除）时删键；清空时按前缀全删。
+- **列表模型**：本地集合全量已知，无需分页；"下方持续加载"应实现为解析队列 + 视口驱动：
+  先解析视口内及其后 N 条，滚到底继续；未解析行占位（UID + 骨架），解析完成后该行原地替换。
+- **风控参数（写死）**：并发 2、每条间隔 ≥300ms、单次会话上限（如 60 条）后自动暂停；
+  收到 `-352/-412/-799` 或 429 时暂停 30s 并降为串行；`-404` 视为账号不可用，
+  写负缓存避免反复重试。
+- **UI**：开关 `SettingBoxKey.aiReplyResolveLocalBlack`（默认 false），
+  入口按 `privacySettings` 既有 `SwitchModel` 写法放在「黑名单管理」下方；
+  关闭时本地 tab 回退现有 SearchText 芯片网格，不改动既有行为。
+
+**格式差异（需要决断）**：在线项副标题是「添加时间: …」，本地集合只有 mid、没有时间戳。
+若要求完全一致，需把本地黑名单从 `Set<int>` 升级为 `Map<int,int>`（mid→mtime），
+而 `GlobalData().blackMids` 被评论过滤、推荐流、搜索、直播、AI 判定等 6+ 处读取，
+属破坏性改动。建议副标题显示 `UID: <mid>`，保持 ListTile 结构与在线一致即可。
