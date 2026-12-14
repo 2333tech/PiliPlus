@@ -103,9 +103,10 @@ class AiPageFilter {
       if (!comment.isReply) group.topCount++;
     }
 
-    // 头像取色有网络开销：只在「自动屏蔽」或「屏蔽 @ 鱼」开启时才做。
+    // 头像取色有网络开销，但必须无条件执行：分数一旦随「自动屏蔽」开关
+    // 变化，角标是否出现就会随开关抖动。总开关已在外层拦截。
     var blues = const <int, double?>{};
-    if (groups.isNotEmpty && (autoBlock || hideAtFish)) {
+    if (groups.isNotEmpty) {
       blues = await AiAvatar.batch({
         for (final group in groups.values) group.mid: group.face,
       });

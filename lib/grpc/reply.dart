@@ -20,6 +20,9 @@ abstract final class ReplyGrpc {
   static bool enableFilter = replyRegExp.pattern.isNotEmpty;
 
   // AI 评论识别
+  /// 总开关。关闭时 `_aiFilter` 直接返回 null，判定、头像取色、角标、
+  /// 「@ 鱼」隐藏与自动拉黑全部不执行（零额外开销）。
+  static bool aiDetectEnabled = Pref.aiReplyDetectEnabled;
   static bool aiBlockEnabled = Pref.aiReplyBlockEnabled;
   static int aiThreshold = Pref.aiReplyThreshold;
   static bool aiHideAtFish = Pref.aiReplyHideAtFish;
@@ -112,16 +115,20 @@ abstract final class ReplyGrpc {
         (enableFilter && replyRegExp.hasMatch(reply.content.message));
   }
 
-  static Future<AiPageFilter> _aiFilter(
+  /// 本页 AI 判定；总开关关闭时返回 null，调用方据此跳过全部 AI 逻辑。
+  static Future<AiPageFilter?> _aiFilter(
     Iterable<ReplyInfo> replies, {
     int? upMid,
-  }) => AiPageFilter.build(
-    replies,
-    autoBlock: aiBlockEnabled,
-    threshold: aiThreshold,
-    hideAtFish: aiHideAtFish,
-    upMid: upMid,
-  );
+  }) async {
+    if (!aiDetectEnabled) return null;
+    return AiPageFilter.build(
+      replies,
+      autoBlock: aiBlockEnabled,
+      threshold: aiThreshold,
+      hideAtFish: aiHideAtFish,
+      upMid: upMid,
+    );
+  }
 
   static Future<LoadingState<MainListReply>> mainList({
     required int type,

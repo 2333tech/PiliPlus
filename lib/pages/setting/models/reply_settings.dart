@@ -242,6 +242,7 @@ void _onBlockAtOnlyReplyChanged(bool value) =>
     ReplyGrpc.blockAtOnlyReply = value;
 
 String _aiReplyBlockSubtitle() {
+  if (!ReplyGrpc.aiDetectEnabled) return '已关闭';
   if (!ReplyGrpc.aiBlockEnabled) return '仅标记可疑账号（🤖⚠️）';
   final buffer = StringBuffer()
     ..write('自动屏蔽 · 严格度 ${ReplyGrpc.aiThreshold}%');

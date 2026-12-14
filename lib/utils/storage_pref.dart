@@ -1102,6 +1102,11 @@ abstract final class Pref {
   static bool get filterIntro =>
       _setting.get(SettingBoxKey.filterIntro, defaultValue: false);
 
+  /// AI 评论识别总开关。关闭时本项目添加的全部行为都不执行：
+  /// 不判定、不取头像、不加角标、不隐藏 @ 鱼、不写黑名单。
+  static bool get aiReplyDetectEnabled =>
+      _setting.get(SettingBoxKey.aiReplyDetectEnabled, defaultValue: false);
+
   /// 自动屏蔽 AI 评论（命中严格度后写入本地黑名单）。
   static bool get aiReplyBlockEnabled =>
       _setting.get(SettingBoxKey.aiReplyBlockEnabled, defaultValue: false);

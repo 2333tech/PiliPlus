@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_verdict_cache.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -23,6 +24,7 @@ class AiReplyBlockPage extends StatefulWidget {
 }
 
 class _AiReplyBlockPageState extends State<AiReplyBlockPage> {
+  late bool _detectEnabled = Pref.aiReplyDetectEnabled;
   late double _threshold = Pref.aiReplyThreshold.toDouble();
   late bool _blockEnabled = Pref.aiReplyBlockEnabled;
   late bool _hideAtFish = Pref.aiReplyHideAtFish;
@@ -39,6 +41,19 @@ class _AiReplyBlockPageState extends State<AiReplyBlockPage> {
             bottom: MediaQuery.viewPaddingOf(context).bottom + 40,
           ),
           children: [
+            SetSwitchItem(
+              title: '识别AI评论',
+              subtitle: _detectEnabled
+                  ? '总开关。关闭后不判定、不加角标、不隐藏 @ 鱼、不写黑名单'
+                  : '关闭状态下本页其余选项均不生效',
+              setKey: SettingBoxKey.aiReplyDetectEnabled,
+              defaultVal: _detectEnabled,
+              onChanged: (value) {
+                ReplyGrpc.aiDetectEnabled = value;
+                if (!value) AiVerdictCache.clear();
+                setState(() => _detectEnabled = value);
+              },
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
               child: Text(

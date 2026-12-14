@@ -163,6 +163,7 @@ abstract final class SettingBoxKey {
       buvid = 'buvid',
       blockAtOnlyReply = 'blockAtOnlyReply',
       blockReplyAtCount = 'blockReplyAtCount',
+      aiReplyDetectEnabled = 'aiReplyDetectEnabled',
       aiReplyBlockEnabled = 'aiReplyBlockEnabled',
       aiReplyThreshold = 'aiReplyThreshold',
       aiReplyHideAtFish = 'aiReplyHideAtFish',
