@@ -27,6 +27,8 @@ import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/pages/member_guard/view.dart';
 import 'package:PiliPlus/pages/member_upower_rank/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_badge.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_detector.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_colors.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
@@ -63,6 +65,7 @@ class UserInfoCard extends StatelessWidget {
     required this.guards,
     required this.guardCount,
     required this.hasMedal,
+    this.aiVerdict,
   });
 
   final bool isOwner;
@@ -79,6 +82,9 @@ class UserInfoCard extends StatelessWidget {
   final List<Owner>? guards;
   final Object? guardCount;
   final bool hasMedal;
+
+  /// AI 判定结果，非 human 时在等级右侧显示 🤖⚠️。
+  final AiVerdict? aiVerdict;
 
   @override
   Widget build(BuildContext context) {
@@ -229,6 +235,9 @@ class UserInfoCard extends StatelessWidget {
             isSeniorMember: card.levelInfo?.identity == 2,
             height: 11,
           ),
+          if (aiVerdict case final verdict?
+              when verdict.level != AiLevel.human)
+            const AiBadge(),
           if (card.vip?.status == 1)
             Container(
               padding: const .symmetric(horizontal: 8, vertical: 3),

@@ -1101,4 +1101,33 @@ abstract final class Pref {
 
   static bool get filterIntro =>
       _setting.get(SettingBoxKey.filterIntro, defaultValue: false);
+
+  /// 自动屏蔽 AI 评论（命中严格度后写入本地黑名单）。
+  static bool get aiReplyBlockEnabled =>
+      _setting.get(SettingBoxKey.aiReplyBlockEnabled, defaultValue: false);
+
+  /// 鉴定严格度，45..80，默认 60。
+  static int get aiReplyThreshold {
+    final value = _setting.get(SettingBoxKey.aiReplyThreshold, defaultValue: 60);
+    if (value is! int) return 60;
+    if (value < 45) return 45;
+    if (value > 80) return 80;
+    return value;
+  }
+
+  /// 隐藏「@ 了大肥鱼」的评论（不拉黑评论者）。
+  static bool get aiReplyHideAtFish =>
+      _setting.get(SettingBoxKey.aiReplyHideAtFish, defaultValue: false);
+
+  /// 批量写入本地黑名单，合并为一次落盘。
+  static void setBlackMids(Iterable<int> mids) {
+    final blackMids = GlobalData().blackMids;
+    var changed = false;
+    for (final mid in mids) {
+      if (blackMids.add(mid)) changed = true;
+    }
+    if (changed) {
+      _localCache.put(LocalCacheKey.blackMids, blackMids);
+    }
+  }
 }

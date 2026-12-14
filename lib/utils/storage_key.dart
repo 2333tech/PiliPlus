@@ -163,6 +163,9 @@ abstract final class SettingBoxKey {
       buvid = 'buvid',
       blockAtOnlyReply = 'blockAtOnlyReply',
       blockReplyAtCount = 'blockReplyAtCount',
+      aiReplyBlockEnabled = 'aiReplyBlockEnabled',
+      aiReplyThreshold = 'aiReplyThreshold',
+      aiReplyHideAtFish = 'aiReplyHideAtFish',
       filterIntro = 'filterIntro';
 
   static const String superChatType = 'superChatType',

@@ -4,6 +4,7 @@ import 'package:PiliPlus/grpc/bilibili/pagination.pb.dart';
 import 'package:PiliPlus/grpc/grpc_req.dart';
 import 'package:PiliPlus/grpc/url.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_page_filter.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:fixnum/fixnum.dart';
@@ -17,6 +18,11 @@ abstract final class ReplyGrpc {
     caseSensitive: false,
   );
   static bool enableFilter = replyRegExp.pattern.isNotEmpty;
+
+  // AI 评论识别
+  static bool aiBlockEnabled = Pref.aiReplyBlockEnabled;
+  static int aiThreshold = Pref.aiReplyThreshold;
+  static bool aiHideAtFish = Pref.aiReplyHideAtFish;
 
   // static Future replyInfo({required int rpid}) {
   //   return _request(
@@ -96,13 +102,26 @@ abstract final class ReplyGrpc {
         reply.content.atNameToMid.length >= blockReplyAtCount!;
   }
 
-  static bool needRemoveGrpc(ReplyInfo reply) {
+  /// [ai] 为本页 AI 判定结果；不传时行为与旧版完全一致。
+  static bool needRemoveGrpc(ReplyInfo reply, [AiPageFilter? ai]) {
     return GlobalData().blackMids.contains(reply.mid.toInt()) ||
         _blockReplyAtCount(reply) ||
         _blockAtOnlyReply(reply) ||
+        (ai != null && ai.shouldHideByAt(reply)) ||
         (antiGoodsReply && _needRemoveGoodGrpc(reply)) ||
         (enableFilter && replyRegExp.hasMatch(reply.content.message));
   }
+
+  static Future<AiPageFilter> _aiFilter(
+    Iterable<ReplyInfo> replies, {
+    int? upMid,
+  }) => AiPageFilter.build(
+    replies,
+    autoBlock: aiBlockEnabled,
+    threshold: aiThreshold,
+    hideAtFish: aiHideAtFish,
+    upMid: upMid,
+  );
 
   static Future<LoadingState<MainListReply>> mainList({
     required int type,
@@ -111,6 +130,7 @@ abstract final class ReplyGrpc {
     required Mode mode,
     required String? offset,
     required Int64? cursorNext,
+    Int64? upMid,
   }) async {
     final res = await GrpcReq.request(
       GrpcUrl.mainList,
@@ -128,16 +148,24 @@ abstract final class ReplyGrpc {
       MainListReply.fromBuffer,
     );
     if (res case Success(:final response)) {
+      final ai = await _aiFilter(
+        [
+          if (response.hasUpTop()) response.upTop,
+          ...response.replies,
+        ],
+        upMid: upMid?.toInt(),
+      );
+
       // keyword filter
-      if (response.hasUpTop() && needRemoveGrpc(response.upTop)) {
+      if (response.hasUpTop() && needRemoveGrpc(response.upTop, ai)) {
         response.clearUpTop();
       }
 
       if (response.replies.isNotEmpty) {
         response.replies.removeWhere((item) {
-          final hasMatch = needRemoveGrpc(item);
+          final hasMatch = needRemoveGrpc(item, ai);
           if (!hasMatch && item.replies.isNotEmpty) {
-            item.replies.removeWhere(needRemoveGrpc);
+            item.replies.removeWhere((child) => needRemoveGrpc(child, ai));
           }
           return hasMatch;
         });
@@ -167,7 +195,14 @@ abstract final class ReplyGrpc {
       ),
       DetailListReply.fromBuffer,
     );
-    return res..dataOrNull?.root.replies.removeWhere(needRemoveGrpc);
+    if (res case Success(:final response)) {
+      final replies = response.root.replies;
+      if (replies.isNotEmpty) {
+        final ai = await _aiFilter(replies);
+        replies.removeWhere((item) => needRemoveGrpc(item, ai));
+      }
+    }
+    return res;
   }
 
   static Future<LoadingState<FoldListResp>> foldList({
@@ -184,7 +219,14 @@ abstract final class ReplyGrpc {
       ),
       FoldListResp.fromBuffer,
     );
-    return res..dataOrNull?.replies.removeWhere(needRemoveGrpc);
+    if (res case Success(:final response)) {
+      final replies = response.replies;
+      if (replies.isNotEmpty) {
+        final ai = await _aiFilter(replies);
+        replies.removeWhere((item) => needRemoveGrpc(item, ai));
+      }
+    }
+    return res;
   }
 
   static Future<LoadingState<DialogListReply>> dialogList({
@@ -205,7 +247,14 @@ abstract final class ReplyGrpc {
       ),
       DialogListReply.fromBuffer,
     );
-    return res..dataOrNull?.replies.removeWhere(needRemoveGrpc);
+    if (res case Success(:final response)) {
+      final replies = response.replies;
+      if (replies.isNotEmpty) {
+        final ai = await _aiFilter(replies);
+        replies.removeWhere((item) => needRemoveGrpc(item, ai));
+      }
+    }
+    return res;
   }
 
   static Future<LoadingState<SearchItemReply>> searchItem({

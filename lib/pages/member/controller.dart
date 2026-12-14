@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/member.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/member/tab_type.dart';
 import 'package:PiliPlus/models/model_owner.dart';
+import 'package:PiliPlus/models_new/space/space/card.dart';
 import 'package:PiliPlus/models_new/space/space/data.dart';
 import 'package:PiliPlus/models_new/space/space/elec.dart';
 import 'package:PiliPlus/models_new/space/space/live.dart';
@@ -14,6 +17,9 @@ import 'package:PiliPlus/models_new/space/space/setting.dart';
 import 'package:PiliPlus/models_new/space/space/tab2.dart';
 import 'package:PiliPlus/pages/common/common_data_controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_avatar.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_detector.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_verdict_cache.dart';
 import 'package:PiliPlus/utils/extension/nested_scroll_ext.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
@@ -64,6 +70,9 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
 
   final fromViewAid = Get.parameters['from_view_aid'];
 
+  /// 主页账号的 AI 判定结果（仅识别，不拉黑）。
+  final aiVerdict = Rxn<AiVerdict>();
+
   final scrollKey = GlobalKey<ExtendedNestedScrollViewState>();
 
   @override
@@ -78,6 +87,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
     final card = data.card;
     username = card?.name ?? '';
     userAvatar = card?.face;
+    unawaited(_judgeAi(card));
 
     isFollowed = card?.relation?.isFollowed;
 
@@ -191,6 +201,27 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
     mid: mid,
     fromViewAid: fromViewAid,
   );
+
+  /// 主页只有账号信息，没有评论文本，因此只做账号特征分。
+  Future<void> _judgeAi(SpaceCard? card) async {
+    if (card == null) return;
+    final blue = await AiAvatar.blueRatio(card.face);
+    final verdict = AiDetector.judge(
+      mid: mid,
+      uname: card.name ?? '',
+      sign: card.sign,
+      level: card.levelInfo?.currentLevel ?? 0,
+      verify: card.officialVerify?.type ?? -1,
+      vip: card.vip?.type ?? 0,
+      avatarBlue: blue,
+      threshold: ReplyGrpc.aiThreshold,
+      texts: const <AiTextInput>[],
+    );
+    AiVerdictCache.put(verdict);
+    if (!isClosed) {
+      aiVerdict.value = verdict;
+    }
+  }
 
   void blockUser(BuildContext context) {
     if (!account.isLogin) {

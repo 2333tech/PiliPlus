@@ -86,5 +86,6 @@ class VideoReplyController extends ReplyController<MainListReply>
     mode: mode,
     cursorNext: cursorNext,
     offset: paginationReply?.nextOffset,
+    upMid: upMid,
   );
 }

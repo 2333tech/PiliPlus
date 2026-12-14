@@ -33,5 +33,6 @@ class MainReplyController extends ReplyController<MainListReply>
     mode: mode,
     cursorNext: cursorNext,
     offset: paginationReply?.nextOffset,
+    upMid: upMid,
   );
 }

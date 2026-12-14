@@ -27,6 +27,9 @@ import 'package:PiliPlus/pages/save_panel/view.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_badge.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_detector.dart';
+import 'package:PiliPlus/utils/ai_detect/ai_verdict_cache.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
@@ -96,6 +99,12 @@ class ReplyItemGrpc extends StatelessWidget {
   static final _timeRegExp = RegExp(r'^(?:\d+[:：])?\d+[:：]\d+$');
   static bool enableWordRe = Pref.enableWordRe;
   static int? replyLengthLimit = Pref.replyLengthLimit;
+
+  /// 该账号在本页被判定为 AI 疑似/确认时才显示角标。
+  static bool _showAiBadge(int mid) {
+    final verdict = AiVerdictCache.of(mid);
+    return verdict != null && verdict.level != AiLevel.human;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +204,7 @@ class ReplyItemGrpc extends StatelessWidget {
                       isSeniorMember: member.isSeniorMember == 1,
                       height: 11,
                     ),
+                    if (_showAiBadge(replyItem.mid.toInt())) const AiBadge(),
                     if (replyItem.mid == upMid)
                       const PBadge(
                         text: 'UP',
@@ -1190,6 +1200,24 @@ class ReplyItemGrpc extends StatelessWidget {
               minLeadingWidth: 0,
               leading: Icon(Icons.error_outline, color: errorColor, size: 19),
               title: Text('举报', style: style.copyWith(color: errorColor)),
+            ),
+          // 登录态下的「本地屏蔽」：与未登录时的那条「屏蔽」语义一致，
+          // 只写本地黑名单 + 移除当前这条，不做任何刷新（原生行为）。
+          if (ownerMid != Int64.ZERO && ownerMid != item.mid)
+            ListTile(
+              onTap: () {
+                Get.back();
+                Pref.setBlackMid(item.mid.toInt());
+                onDelete();
+                SmartDialog.showToast('屏蔽成功');
+              },
+              minLeadingWidth: 0,
+              leading: Icon(
+                Icons.smart_toy_outlined,
+                color: errorColor,
+                size: 19,
+              ),
+              title: Text('屏蔽该用户', style: style.copyWith(color: errorColor)),
             ),
           if (replyLevel == 1 && !isSubReply && ownerMid == upMid)
             ListTile(

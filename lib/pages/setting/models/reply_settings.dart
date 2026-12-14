@@ -81,6 +81,13 @@ List<SettingsModel> get replySettings => [
     setKey: SettingBoxKey.blockAtOnlyReply,
     onChanged: _onBlockAtOnlyReplyChanged,
   ),
+  NormalModel(
+    title: 'AI 评论屏蔽',
+    leading: const Icon(Icons.smart_toy_outlined),
+    getSubtitle: _aiReplyBlockSubtitle,
+    onTap: (context, setState) =>
+        Get.toNamed('/aiReplyBlock').then((_) => setState()),
+  ),
   const SwitchModel(
     title: '屏蔽复制简介评论',
     leading: Icon(Icons.summarize),
@@ -233,3 +240,11 @@ Future<void> _showReplyAtBlockDialog(
 
 void _onBlockAtOnlyReplyChanged(bool value) =>
     ReplyGrpc.blockAtOnlyReply = value;
+
+String _aiReplyBlockSubtitle() {
+  if (!ReplyGrpc.aiBlockEnabled) return '仅标记可疑账号（🤖⚠️）';
+  final buffer = StringBuffer()
+    ..write('自动屏蔽 · 严格度 ${ReplyGrpc.aiThreshold}%');
+  if (ReplyGrpc.aiHideAtFish) buffer.write(' · 屏蔽@鱼');
+  return buffer.toString();
+}
