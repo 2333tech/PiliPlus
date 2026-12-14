@@ -489,3 +489,23 @@ flutter test test/utils/ai_detector_test.dart
   `Future<dynamic>?`，直接 `.then` 报 `Method 'then' cannot be called on 'Future<dynamic>?'`。
   改为仓库既有写法 `Get.toNamed(...)?.then(...)`（同 `pages/fav/view.dart:62`）。
 - 其余代码在该次 CFE 中未报错（CFE 收集全部诊断后退出，仅一条），§10.6 列的四个怀疑点均通过类型检查。
+
+### 10.8 首轮冒烟结论：构建的不是本分支
+
+冒烟反馈「设置子页面不存在 / 长按无屏蔽项 / 版本号与上游重合」，经 CI 记录核对，三者同源：
+
+| run id | 分支 | commit | 结果 | 时间(UTC) |
+|---|---|---|---|---|
+| 49235904457 | `AntiLLM` | `71c4c189a` | failure（即 §10.7 的编译错误） | 07:31 |
+| 49243217731 | `main` | `d1fdfa186` | success（被打包装机的那次） | 08:20 |
+
+`main` 不含本方案的任何改动，故两处入口必然不存在，版本号也仍是上游 `2.2.0`。
+**workflow_dispatch 必须在分支下拉里选 `AntiLLM`**，默认值是 `main`。
+
+版本号规则（`lib/scripts/build.ps1 android`）：`versionName = pubspec 的数字段 + '-' + commit 前 9 位`，
+`versionCode = git rev-list --count HEAD`（CI 用 `fetch-depth: 0`，为真实提交数）。
+故仅需改 `pubspec.yaml` 的数字段即可区分构建：已由 `2.2.0+1` 改为 `2.3.0+1`，
+Android 包名内版本变为 `2.3.0-<hash>`，关于页显示 `2.3.0-<hash>+<提交数>`。
+
+冒烟注意：长按面板的「屏蔽该用户」需**已登录**（`Accounts.main.mid != 0`）且评论不是自己发的；
+未登录时面板里出现的是原生「屏蔽」项，语义相同（写本地黑名单），可作等价验证。
