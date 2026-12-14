@@ -504,8 +504,9 @@ flutter test test/utils/ai_detector_test.dart
 
 版本号规则（`lib/scripts/build.ps1 android`）：`versionName = pubspec 的数字段 + '-' + commit 前 9 位`，
 `versionCode = git rev-list --count HEAD`（CI 用 `fetch-depth: 0`，为真实提交数）。
-故仅需改 `pubspec.yaml` 的数字段即可区分构建：已由 `2.2.0+1` 改为 `2.3.0+1`，
-Android 包名内版本变为 `2.3.0-<hash>`，关于页显示 `2.3.0-<hash>+<提交数>`。
+**`pubspec.yaml` 的数字段保持与上游一致（`2.2.0`），构建区分完全交给哈希与提交数**——即
+`2.2.0-<hash>+<提交数>` 已足够区分本分支产物，不额外抬升语义版本（避免与上游发布线错位）。
+区分构建来源应看关于页的 Commit Hash，而非版本号首段。
 
 冒烟注意：长按面板的「屏蔽该用户」需**已登录**（`Accounts.main.mid != 0`）且评论不是自己发的；
 未登录时面板里出现的是原生「屏蔽」项，语义相同（写本地黑名单），可作等价验证。
