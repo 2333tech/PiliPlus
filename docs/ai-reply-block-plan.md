@@ -482,3 +482,10 @@ flutter analyze
 flutter test test/utils/ai_detector_test.dart
 ```
 重点看：`ai_detector.dart` 的 `math.max<int>` 推断、`ai_page_filter.dart` 的 map-for 字面量、`user_info_card.dart` 的 `if (x case final y? when ...)`、`reply.dart` 四处 `Success(:final response)` 模式绑定是否与泛型匹配。
+
+### 10.7 CI 编译修正（flutter stable-3.47.9，assembleRelease）
+
+- `lib/pages/setting/models/reply_settings.dart:89`：本仓库 GetX 分叉的 `Get.toNamed` 返回可空
+  `Future<dynamic>?`，直接 `.then` 报 `Method 'then' cannot be called on 'Future<dynamic>?'`。
+  改为仓库既有写法 `Get.toNamed(...)?.then(...)`（同 `pages/fav/view.dart:62`）。
+- 其余代码在该次 CFE 中未报错（CFE 收集全部诊断后退出，仅一条），§10.6 列的四个怀疑点均通过类型检查。

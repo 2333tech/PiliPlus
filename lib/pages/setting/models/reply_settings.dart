@@ -86,7 +86,7 @@ List<SettingsModel> get replySettings => [
     leading: const Icon(Icons.smart_toy_outlined),
     getSubtitle: _aiReplyBlockSubtitle,
     onTap: (context, setState) =>
-        Get.toNamed('/aiReplyBlock').then((_) => setState()),
+        Get.toNamed('/aiReplyBlock')?.then((_) => setState()),
   ),
   const SwitchModel(
     title: '屏蔽复制简介评论',
